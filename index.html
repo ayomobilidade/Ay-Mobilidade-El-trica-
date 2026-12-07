@@ -114,7 +114,8 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=def
 if(!S.vehicles||!S.vehicles.length)S=defaultState();
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function extraCharge(fim){const over=(Date.now()-fim)/1000;if(over<=120)return 0;return Math.ceil((over-120)/300)*10}
-function clientLink(v){const base=(S.baseUrl||DEFAULT_BASE).replace(/\/+$/,'');return base+'/cliente.html?p='+encodeURIComponent(v.num)+'&fim='+v.fim+'&nome='+encodeURIComponent(v.name||'Cliente')}
+function codeHash(code,fim){let h=5381;const str=String(code)+'|'+fim;for(let i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
+function clientLink(v){const base=(S.baseUrl||DEFAULT_BASE).replace(/\/+$/,'');return base+'/cliente.html?p='+encodeURIComponent(v.num)+'&fim='+v.fim+'&nome='+encodeURIComponent(v.name||'Cliente')+'&ch='+codeHash(v.codigo||0,v.fim)}
 let audioCtx=null,beepTimer=null;
 function ensureAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
 function beep(){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.35);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.4)}
@@ -153,6 +154,7 @@ body='<div class="clientinfo">Cliente: <strong>'+escapeHtml(v.name||'—')+'</st
 const over=isExp?(Date.now()-v.fim)/1000:0;
 const extra=extraCharge(v.fim);
 body='<div class="clientinfo">Cliente: <strong>'+escapeHtml(v.name||'—')+'</strong> • '+v.pkgMin+' min • '+money(v.pkgPrice)+'</div>'
++'<div class="clientinfo" style="border-color:#E50914"><strong>Código de devolução: '+(v.codigo||'—')+'</strong><br><span style="color:#B3B3B3;font-size:13px">Informe ao cliente SOMENTE quando ele devolver o patinete no ponto. Sem esse código, o cronômetro dele não para.</span></div>'
 +'<div class="timer">'+(isExp?'+'+fmtMS(over):fmtMS(remain))+'</div>'
 +'<div class="timer-sub">'+(isExp?'<strong style="color:#ff6b6b">TEMPO ENCERRADO — RETORNE AO PONTO</strong>':'Devolver até <strong>'+fmtHM(v.fim)+'</strong>')+'</div>'
 +(isExp?'<div class="overtime">Tempo excedente<strong>+'+fmtMS(over)+'</strong>Tolerância de 2 min • Valor extra a cobrar: <strong style="color:#ff6b6b">'+money(extra)+'</strong></div>':'')
@@ -192,11 +194,11 @@ v.name=(nameEl.value||'').trim();v.whats=(wEl.value||'').replace(/\D/g,'');
 if(!v.name){alert('Informe o nome do cliente.');return}
 v.pkgMin=+b.dataset.min;v.pkgPrice=+b.dataset.price;v.status='aguardando';v.silenced=false;save();render();
 }
-if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';save();render()}
-if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
+if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';v.codigo=0;save();render()}
+if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=1000+Math.floor(Math.random()*9000);v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
 if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
 if(act==='silence'&&v){v.silenced=true;save();render()}
-if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;save();render()}}
+if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;v.codigo=0;save();render()}}
 if(act==='send'&&v){
 const link=clientLink(v);
 const txt='Olá, '+v.name+'! Aqui é da Ayô Mobilidade Elétrica. 🛴\nSeu cronômetro do Patinete #'+v.num+' está aqui — acompanhe seu tempo em tempo real:\n'+link+'\nDevolver até '+fmtHM(v.fim)+' no nosso ponto na orla de Marobá. Obrigado!';

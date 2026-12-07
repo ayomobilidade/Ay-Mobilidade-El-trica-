@@ -75,6 +75,20 @@ body.expired .timer{color:var(--red)}
     </ul>
   </section>
 
+  <section class="card" id="devolucaoBox">
+    <div class="aviso-titulo">🔑 Devolução do patinete</div>
+    <p style="line-height:1.55;color:#EDEDED">Quando devolver o patinete no ponto, o operador vai te dar um <strong>código de 4 números</strong>. Digite o código abaixo para parar o cronômetro.</p>
+    <input id="codigoInput" class="codigo-input" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+    <button id="btnDevolver" class="btn btn-devolver">Confirmar devolução</button>
+    <p id="codigoMsg" class="codigo-msg"></p>
+  </section>
+
+  <section class="card devolvido" id="devolvidoBox" hidden>
+    <div style="font-size:44px;text-align:center">✅</div>
+    <h2>Devolução confirmada</h2>
+    <p style="line-height:1.55;color:#EDEDED">Obrigado! Seu tempo foi encerrado às <strong id="horaDevolucao">--:--</strong>.</p>
+  </section>
+
   <p class="rodape">Não feche esta página. O tempo continua contando mesmo com a tela apagada — ele é calculado pela hora de término definida pelo operador.</p>
 </main>
 
@@ -99,6 +113,12 @@ body.expired .timer{color:var(--red)}
 .aviso p{line-height:1.55;color:#EDEDED}
 .aviso ul{margin:12px 0 0 18px;color:var(--muted);line-height:1.6;font-size:14px}
 .rodape{text-align:center;color:var(--muted);font-size:13px;line-height:1.5;margin-top:16px;padding:0 6px}
+.codigo-input{width:100%;background:#0D0D0D;color:#fff;border:2px solid #3a3a3a;border-radius:12px;padding:14px;font-size:22px;font-weight:900;text-align:center;letter-spacing:8px;margin-top:10px}
+.btn-devolver{background:var(--green);color:#fff;margin-top:10px}
+.btn-devolver:disabled{background:#555}
+.codigo-msg{text-align:center;font-weight:800;margin-top:8px;min-height:20px}
+.devolvido{background:#173d22;border:2px solid var(--green);text-align:center}
+.devolvido h2{font-size:22px;margin:10px 0}
 .vazio h1{text-align:center;font-size:22px;margin:12px 0}
 .vazio p{line-height:1.6;color:#EDEDED;margin-top:10px;text-align:center}
 </style>
@@ -110,6 +130,9 @@ body.expired .timer{color:var(--red)}
   var fimRaw = (params.get('fim') || '').trim();
   var nome = (params.get('nome') || '').trim();
   var fim = fimRaw ? Number(fimRaw) : NaN;
+
+  var chParam = (params.get('ch') || '').trim();
+  function codeHash(code,fim){var h=5381;var str=String(code)+'|'+fim;for(var i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
 
   var app = document.getElementById('app');
   var semLink = document.getElementById('semLink');
@@ -188,7 +211,24 @@ body.expired .timer{color:var(--red)}
     }
   });
 
+  var devolvido = false;
+  try{ devolvido = localStorage.getItem('ayoDevolvido_'+fim) === '1'; }catch(e){}
+  function pararTudo(){
+    devolvido = true;
+    try{ localStorage.setItem('ayoDevolvido_'+fim, '1'); }catch(e){}
+    if(beepTimer){ clearInterval(beepTimer); beepTimer = null; }
+    if(tickTimer){ clearInterval(tickTimer); tickTimer = null; }
+    if(navigator.vibrate){ try{ navigator.vibrate(0); }catch(e){} }
+    document.body.classList.remove('warning','expired');
+    var db = document.getElementById('devolvidoBox');
+    var dv = document.getElementById('devolucaoBox');
+    if(db) db.hidden = false;
+    if(dv) dv.hidden = true;
+    var hd = document.getElementById('horaDevolucao');
+    if(hd){ var dd = new Date(); hd.textContent = String(dd.getHours()).padStart(2,'0') + ':' + String(dd.getMinutes()).padStart(2,'0'); }
+  }
   function tick(){
+    if(devolvido) return;
     var agora = Date.now();
     var restante = fim - agora;
 
@@ -223,8 +263,41 @@ body.expired .timer{color:var(--red)}
     extraValor.textContent = valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   }
 
+  var tickTimer = null;
+  var btnDev = document.getElementById('btnDevolver');
+  var inpCod = document.getElementById('codigoInput');
+  var msgCod = document.getElementById('codigoMsg');
+  var lockKey = 'ayoLock_'+fim;
+  function lockRestante(){
+    try{ var until = Number(localStorage.getItem(lockKey) || 0); return Math.max(0, until - Date.now()); }catch(e){ return 0; }
+  }
+  if(btnDev){
+    btnDev.addEventListener('click', function(){
+      if(devolvido) return;
+      var resto = lockRestante();
+      if(resto > 0){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Muitas tentativas erradas. Aguarde ' + Math.ceil(resto/60000) + ' min e peça o código ao operador.'; return; }
+      var cod = (inpCod.value || '').replace(/\D/g,'').slice(0,4);
+      if(cod.length !== 4){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Digite o código de 4 números.'; return; }
+      if(!chParam){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Este link não tem código. Peça um novo link ao operador.'; return; }
+      if(codeHash(cod, fim) === chParam){
+        msgCod.textContent = '';
+        pararTudo();
+      } else {
+        var tent = 0;
+        try{ tent = Number(localStorage.getItem('ayoTent_'+fim) || 0) + 1; localStorage.setItem('ayoTent_'+fim, String(tent)); }catch(e){ tent = 1; }
+        if(tent >= 3){
+          try{ localStorage.setItem(lockKey, String(Date.now() + 5*60000)); localStorage.setItem('ayoTent_'+fim, '0'); }catch(e){}
+          msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Código incorreto. Bloqueado por 5 minutos — peça o código ao operador no ponto.';
+        } else {
+          msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Código incorreto. Tentativa ' + tent + ' de 3.';
+        }
+      }
+    });
+    if(inpCod){ inpCod.addEventListener('input', function(){ inpCod.value = inpCod.value.replace(/\D/g,'').slice(0,4); }); }
+  }
+  if(devolvido){ pararTudo(); }
   tick();
-  setInterval(tick, 250);
+  tickTimer = setInterval(tick, 250);
 })();
 </script>
 </body>
