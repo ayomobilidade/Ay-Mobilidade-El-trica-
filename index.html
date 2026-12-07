@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D0D0D">
+<title>Ayô Controle — Ayô Mobilidade Elétrica</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0D0D0D;--card:#1A1A1A;--red:#E50914;--white:#FFFFFF;--muted:#B3B3B3;--green:#1DB954;--wa:#25D366;--orange:#FF8C00;--yellow:#FFC107}
+body{background:var(--bg);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding-bottom:32px}
+header{position:sticky;top:0;z-index:50;background:#0D0D0D;border-bottom:3px solid var(--red);padding:14px 14px 12px}
+header h1{font-size:20px;letter-spacing:.5px;line-height:1.1}
+header h1 span{color:var(--red)}
+.sub{color:var(--muted);font-size:12px;margin-top:2px}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.sumbox{background:var(--card);border:1px solid #2b2b2b;border-radius:12px;padding:10px 12px}
+.sumbox small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.sumbox strong{display:block;font-size:22px;margin-top:2px}
+.sumbox strong.money{color:#2ecc71}
+.btn{border:0;border-radius:12px;padding:13px 14px;font-weight:800;font-size:15px;cursor:pointer;width:100%}
+.btn-red{background:var(--red);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-wa{background:var(--wa);color:#062e14}
+.btn-dark{background:#2a2a2a;color:#fff;border:1px solid #3a3a3a}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid #333}
+.btn:active{transform:scale(.98)}
+.addbtn{margin-top:10px}
+.config{margin-top:10px;background:#141414;border:1px dashed #333;border-radius:10px;padding:8px 10px}
+.config label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.config input{width:100%;background:#0D0D0D;color:#fff;border:1px solid #333;border-radius:8px;padding:8px;font-size:13px}
+#expiredBanner{display:none;background:var(--red);color:#fff;font-weight:900;text-align:center;padding:12px 10px;font-size:16px;position:sticky;top:0;z-index:60}
+#expiredBanner.show{display:block;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+main{padding:14px;display:grid;gap:14px;max-width:680px;margin:0 auto}
+.card{background:var(--card);border:1px solid #2b2b2b;border-radius:18px;padding:16px;overflow:hidden}
+.card.warn{border:3px solid var(--yellow);background:#2a2200}
+.card.expired{border:3px solid var(--red);animation:blink 1s infinite}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.bignum{font-size:56px;font-weight:900;line-height:.95}
+.bignum small{display:block;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+select,input[type=text],input[type=tel]{background:#0D0D0D;color:#fff;border:1px solid #3a3a3a;border-radius:10px;padding:11px;font-size:15px;width:100%}
+select{width:auto;padding:7px 9px;font-size:13px;font-weight:700}
+.status{font-size:12px;font-weight:900;padding:6px 10px;border-radius:999px;background:#2a2a2a;white-space:nowrap}
+.status.livre{background:#173d22;color:#7dff9a}.status.aguardando{background:#3d3200;color:#ffe27a}.status.emuso{background:#3d0a0e;color:#ff8a8f}
+.battery{margin-top:14px}
+.battery-head{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.battery-head strong{color:#fff}
+.bar{height:12px;background:#0D0D0D;border-radius:999px;overflow:hidden;margin:6px 0 8px;border:1px solid #333}
+.bar i{display:block;height:100%;background:#2ecc71;width:0%}
+.bar i.mid{background:var(--orange)}.bar i.high{background:var(--red)}
+.smallbtn{background:#2a2a2a;color:#fff;border:1px solid #3a3a3a;border-radius:9px;padding:8px 10px;font-weight:700;font-size:13px;cursor:pointer}
+.field{margin-top:10px}.field label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+.check{display:flex;gap:10px;align-items:flex-start;background:#111;border:1px solid #333;border-radius:10px;padding:10px;margin-top:12px;font-size:13px;line-height:1.35}
+.check input{width:22px;height:22px;flex:0 0 auto;margin-top:1px;accent-color:var(--red)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.pkg{background:#fff;color:#111;border:0;border-radius:12px;padding:12px 6px;font-weight:900;cursor:pointer;font-size:14px;line-height:1.2}
+.pkg span{display:block;color:var(--red);font-size:16px}
+.pkg:active{transform:scale(.97)}
+.timer{font-size:64px;font-weight:900;text-align:center;letter-spacing:1px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.timer-sub{text-align:center;color:var(--muted);font-size:14px}
+.timer-sub strong{color:#fff}
+.clientinfo{background:#111;border:1px solid #333;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.5}
+.overtime{text-align:center;margin-top:10px;background:#2a0002;border:1px solid var(--red);border-radius:12px;padding:10px}
+.overtime strong{font-size:28px;display:block}
+.stack{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.remove{color:#888;font-size:12px;background:none;border:0;cursor:pointer;text-decoration:underline;margin-top:10px}
+footer{max-width:680px;margin:0 auto;padding:0 14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:flex-end;justify-content:center;z-index:100}
+.modal.show{display:flex}
+.sheet{background:#1A1A1A;width:100%;max-width:680px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px}
+.sheet h2{font-size:18px;margin-bottom:10px}.sheet table{width:100%;border-collapse:collapse;font-size:14px}
+.sheet td,.sheet th{border-bottom:1px solid #333;padding:8px 4px;text-align:left}
+.total{font-size:20px;font-weight:900;margin:12px 0}
+.hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="expiredBanner"></div>
+<header>
+<h1>AYÔ <span>MOBILIDADE ELÉTRICA</span></h1>
+<div class="sub">Ayô Controle • Painel do Operador • Marobá — Presidente Kennedy (ES)</div>
+<div class="summary">
+<div class="sumbox"><small>Faturamento do Dia (R$)</small><strong class="money" id="sumRevenue">R$ 0,00</strong></div>
+<div class="sumbox"><small>Total de Corridas</small><strong id="sumRides">0</strong></div>
+</div>
+<button class="btn btn-red addbtn" id="addBtn">+ Adicionar Patinete</button>
+<div class="config"><label for="baseUrl">URL Base do Site (link do cliente)</label><input id="baseUrl" type="text" inputmode="url"></div>
+</header>
+<main id="list"></main>
+<footer>
+<button class="btn btn-red" id="closeDayBtn">Fechar Caixa / Resetar Dia</button>
+<p class="hint">Funciona 100% offline: todo o estado fica salvo no localStorage deste aparelho, mesmo com a tela bloqueada ou o navegador fechado. O cronômetro usa a hora exata de término, não atrasa.</p>
+</footer>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+const KEY='ayoControle_v2';
+const PACKAGES=[{min:5,price:10},{min:10,price:15},{min:15,price:20}];
+const COLORS=['Vermelho','Azul','Amarelo','Branco','Preto','Verde','Rosa','Laranja'];
+const TYPES=['Patinete','Bicicleta Elétrica','Scooter','Triciclo','Outro'];
+const DEFAULT_BASE='https://ayomobilidade.github.io/Ay-Mobilidade-El-trica-';
+function money(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function pad(n){return String(n).padStart(2,'0')}
+function fmtMS(sec){sec=Math.max(0,Math.ceil(sec));return pad(Math.floor(sec/60))+':'+pad(sec%60)}
+function fmtHM(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,vehicles:[
+{id:1,num:1,color:'Vermelho',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
+{id:2,num:2,color:'Azul',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
+{id:3,num:3,color:'Amarelo',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
+{id:4,num:4,color:'Branco',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false}]}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=defaultState()}
+if(!S.vehicles||!S.vehicles.length)S=defaultState();
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function extraCharge(fim){const over=(Date.now()-fim)/1000;if(over<=120)return 0;return Math.ceil((over-120)/300)*10}
+function clientLink(v){const base=(S.baseUrl||DEFAULT_BASE).replace(/\/+$/,'');return base+'/cliente.html?p='+encodeURIComponent(v.num)+'&fim='+v.fim+'&nome='+encodeURIComponent(v.name||'Cliente')}
+let audioCtx=null,beepTimer=null;
+function ensureAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
+function beep(){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.35);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.4)}
+function updateAlarm(){const any=S.vehicles.some(v=>v.status==='emuso'&&v.fim&&Date.now()>=v.fim&&!v.silenced);if(any&&!beepTimer){ensureAudio();beep();beepTimer=setInterval(beep,900)}if(!any&&beepTimer){clearInterval(beepTimer);beepTimer=null}}
+document.addEventListener('pointerdown',ensureAudio,{once:false});
+const list=document.getElementById('list');
+function statusLabel(v){return v.status==='livre'?'LIVRE':v.status==='aguardando'?'AGUARDANDO SAÍDA':'EM USO'}
+function render(){
+document.getElementById('sumRevenue').textContent=money(S.revenue||0);
+document.getElementById('sumRides').textContent=S.rides||0;
+const bu=document.getElementById('baseUrl');if(document.activeElement!==bu)bu.value=S.baseUrl||DEFAULT_BASE;
+const expired=S.vehicles.filter(v=>v.status==='emuso'&&v.fim&&Date.now()>=v.fim);
+const banner=document.getElementById('expiredBanner');
+if(expired.length){banner.textContent='⏰ TEMPO ESGOTADO: '+expired.map(v=>'PATINETE #'+v.num).join(' • ');banner.classList.add('show')}else banner.classList.remove('show');
+list.innerHTML='';
+S.vehicles.forEach(v=>{
+const remain=v.fim?(v.fim-Date.now())/1000:0;
+const isWarn=v.status==='emuso'&&remain>0&&remain<=60;
+const isExp=v.status==='emuso'&&remain<=0;
+const card=document.createElement('section');card.className='card'+(isWarn?' warn':'')+(isExp?' expired':'');
+let head='<div class="card-top"><div><div class="bignum">#'+v.num+'<small>'+v.type+'</small></div><div class="tagrow"><select data-act="color" data-id="'+v.id+'">'+COLORS.map(c=>'<option '+(c===v.color?'selected':'')+'>'+c+'</option>').join('')+'</select><select data-act="type" data-id="'+v.id+'">'+TYPES.map(t=>'<option '+(t===v.type?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div><span class="status '+v.status+'">'+statusLabel(v)+'</span></div>';
+let battCls=v.battery>55?'high':v.battery>45?'mid':'';
+let batt='<div class="battery"><div class="battery-head"><span>Uso Acumulado da Bateria</span><strong>'+v.battery+' / 60 min</strong></div><div class="bar"><i class="'+battCls+'" style="width:'+Math.min(100,v.battery/60*100)+'%"></i></div>'+(v.battery>55?'<div style="color:#ff6b6b;font-weight:800;font-size:13px;margin-bottom:6px">⚠️ Recarga necessária</div>':'')+'<button class="smallbtn" data-act="zerar" data-id="'+v.id+'">Zerar Bateria (Carregado)</button></div>';
+let body='';
+if(v.status==='livre'){
+body='<div class="field"><label>Nome do Cliente</label><input type="text" placeholder="Nome do cliente" data-field="name" data-id="'+v.id+'" value="'+(v.draftName||'').replace(/"/g,'&quot;')+'"></div>'
++'<div class="field"><label>WhatsApp com DDD (apenas números)</label><input type="tel" inputmode="numeric" placeholder="Ex: 28999998888" data-field="whats" data-id="'+v.id+'" value="'+(v.draftWhats||'')+'"></div>'
++'<label class="check"><input type="checkbox" data-field="rules" data-id="'+v.id+'" '+(v.draftRules?'checked':'')+'><span>Aceito as regras da Ayô (18+, sem garupa, devolução no prazo; após 2 min de tolerância, cobra-se R$ 10 a cada 5 min extras)</span></label>'
++'<div class="grid3">'+PACKAGES.map(p=>'<button class="pkg" data-act="pkg" data-id="'+v.id+'" data-min="'+p.min+'" data-price="'+p.price+'">'+p.min+' min<span>R$ '+p.price+'</span></button>').join('')+'</div>'
++'<p class="hint">Toque no pacote para reservar — o relógio só começa ao entregar o patinete.</p>';
+}else if(v.status==='aguardando'){
+body='<div class="clientinfo">Cliente: <strong>'+escapeHtml(v.name||'—')+'</strong><br>Pacote: <strong>'+v.pkgMin+' min • '+money(v.pkgPrice)+' • PAGO</strong>'+(v.whats?'<br>WhatsApp: '+escapeHtml(v.whats):'')+'</div>'
++'<div class="timer">'+fmtMS(v.pkgMin*60)+'</div><div class="timer-sub">Cronômetro parado — aguardando saída</div>'
++'<div class="stack"><button class="btn btn-green" data-act="start" data-id="'+v.id+'" style="font-size:18px;padding:18px">ENTREGAR E INICIAR TEMPO</button><button class="btn btn-ghost" data-act="cancel" data-id="'+v.id+'">Cancelar</button></div>';
+}else{
+const over=isExp?(Date.now()-v.fim)/1000:0;
+const extra=extraCharge(v.fim);
+body='<div class="clientinfo">Cliente: <strong>'+escapeHtml(v.name||'—')+'</strong> • '+v.pkgMin+' min • '+money(v.pkgPrice)+'</div>'
++'<div class="timer">'+(isExp?'+'+fmtMS(over):fmtMS(remain))+'</div>'
++'<div class="timer-sub">'+(isExp?'<strong style="color:#ff6b6b">TEMPO ENCERRADO — RETORNE AO PONTO</strong>':'Devolver até <strong>'+fmtHM(v.fim)+'</strong>')+'</div>'
++(isExp?'<div class="overtime">Tempo excedente<strong>+'+fmtMS(over)+'</strong>Tolerância de 2 min • Valor extra a cobrar: <strong style="color:#ff6b6b">'+money(extra)+'</strong></div>':'')
++(v.whats?'<div class="stack"><button class="btn btn-wa" data-act="send" data-id="'+v.id+'">Enviar Cronômetro ao Cliente (WhatsApp)</button></div>':'<p class="hint">Sem WhatsApp cadastrado nesta corrida.</p>')
++'<div class="grid3">'+PACKAGES.map(p=>'<button class="pkg" data-act="renew" data-id="'+v.id+'" data-min="'+p.min+'" data-price="'+p.price+'">+'+p.min+' min<span>R$ '+p.price+'</span></button>').join('')+'</div>'
++(isExp&&!v.silenced?'<div class="stack"><button class="btn btn-dark" data-act="silence" data-id="'+v.id+'">🔕 Silenciar Alarme</button></div>':'')
++'<div class="stack"><button class="btn btn-red" data-act="finish" data-id="'+v.id+'">Finalizar / Devolver Patinete</button></div>';
+}
+card.innerHTML=head+batt+body+'<button class="remove" data-act="remove" data-id="'+v.id+'">Remover veículo</button>';
+list.appendChild(card);
+});
+updateAlarm();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function find(id){return S.vehicles.find(v=>v.id==id)}
+list.addEventListener('input',e=>{
+const f=e.target.dataset.field,id=e.target.dataset.id;if(!f||!id)return;const v=find(id);if(!v)return;
+if(f==='name')v.draftName=e.target.value;
+if(f==='rules')v.draftRules=e.target.checked;
+if(f==='whats'){e.target.value=e.target.value.replace(/\D/g,'').slice(0,11);v.draftWhats=e.target.value}
+save();
+});
+list.addEventListener('change',e=>{
+const act=e.target.dataset.act,id=e.target.dataset.id;if(!id)return;const v=find(id);if(!v)return;
+if(act==='color'){v.color=e.target.value;save()}
+if(act==='type'){v.type=e.target.value;save();render()}
+});
+list.addEventListener('click',e=>{
+const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;if(act==='color'||act==='type')return;
+const v=find(b.dataset.id);ensureAudio();
+if(act==='zerar'&&v){v.battery=0;save();render()}
+if(act==='remove'&&v){if(v.status!=='livre'){alert('Finalize a corrida antes de remover.');return}if(confirm('Remover o veículo #'+v.num+'?')){S.vehicles=S.vehicles.filter(x=>x.id!==v.id);save();render()}}
+if(act==='pkg'&&v){
+const nameEl=list.querySelector('[data-field="name"][data-id="'+v.id+'"]'),wEl=list.querySelector('[data-field="whats"][data-id="'+v.id+'"]'),cEl=list.querySelector('[data-field="rules"][data-id="'+v.id+'"]');
+if(!cEl.checked){alert('O cliente precisa aceitar as regras da Ayô para continuar.');return}
+v.name=(nameEl.value||'').trim();v.whats=(wEl.value||'').replace(/\D/g,'');
+if(!v.name){alert('Informe o nome do cliente.');return}
+v.pkgMin=+b.dataset.min;v.pkgPrice=+b.dataset.price;v.status='aguardando';v.silenced=false;save();render();
+}
+if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';save();render()}
+if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
+if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
+if(act==='silence'&&v){v.silenced=true;save();render()}
+if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;save();render()}}
+if(act==='send'&&v){
+const link=clientLink(v);
+const txt='Olá, '+v.name+'! Aqui é da Ayô Mobilidade Elétrica. 🛴\nSeu cronômetro do Patinete #'+v.num+' está aqui — acompanhe seu tempo em tempo real:\n'+link+'\nDevolver até '+fmtHM(v.fim)+' no nosso ponto na orla de Marobá. Obrigado!';
+window.open('https://wa.me/55'+v.whats+'?text='+encodeURIComponent(txt),'_blank');
+}
+});
+document.getElementById('baseUrl').addEventListener('input',e=>{S.baseUrl=e.target.value.trim();save()});
+document.getElementById('addBtn').addEventListener('click',()=>{
+const next=S.vehicles.length?Math.max(...S.vehicles.map(v=>v.num))+1:1;
+const id=S.vehicles.length?Math.max(...S.vehicles.map(v=>v.id))+1:1;
+S.vehicles.push({id,num:next,color:'Branco',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false});
+save();render();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+});
+document.getElementById('closeDayBtn').addEventListener('click',()=>{
+const sheet=document.getElementById('sheet'),modal=document.getElementById('modal');
+let rows=S.vehicles.map(v=>'<tr><td>#'+v.num+' '+escapeHtml(v.type)+'</td><td>'+v.rides+'</td><td>'+money(v.rev)+'</td><td>'+v.battery+' min</td></tr>').join('');
+sheet.innerHTML='<h2>Fechar Caixa — Resumo do Dia</h2><table><tr><th>Veículo</th><th>Corridas</th><th>Faturamento</th><th>Bateria</th></tr>'+rows+'</table><div class="total">Total: '+money(S.revenue)+' • '+S.rides+' corridas</div><p class="hint">Ao confirmar, o faturamento e as corridas zeram, todas as corridas em andamento são encerradas e a bateria volta a 0/60 min para o próximo expediente. Os veículos cadastrados são mantidos.</p><div class="stack"><button class="btn btn-red" id="confirmClose">Confirmar e Resetar Dia</button><button class="btn btn-ghost" id="cancelClose">Voltar</button></div>';
+modal.classList.add('show');
+document.getElementById('cancelClose').onclick=()=>modal.classList.remove('show');
+document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
+});
+render();setInterval(()=>{const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA'))return;render()},1000);
+</script>
+</body>
+</html>

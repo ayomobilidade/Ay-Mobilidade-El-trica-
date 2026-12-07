@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D0D0D">
+<title>Ayô Mobilidade Elétrica — Seu Tempo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0D0D0D;--card:#1A1A1A;--red:#E50914;--white:#FFFFFF;--muted:#B3B3B3;--orange:#FF8C00;--yellow:#FFC107;--green:#25D366}
+html,body{background:var(--bg);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100%}
+body{max-width:520px;margin:0 auto;padding:16px 16px 32px;transition:background .3s}
+body.warning{background:#2A1F00}
+body.expired{animation:bgflash 1s infinite}
+@keyframes bgflash{0%,100%{background:#0D0D0D}50%{background:#3A0003}}
+header{text-align:center;padding:18px 0 8px}
+.logo{font-weight:900;letter-spacing:.06em;font-size:15px;color:var(--white)}
+.logo span{color:var(--red)}
+.sub{font-size:12px;letter-spacing:.22em;color:var(--muted);margin-top:2px;text-transform:uppercase}
+.card{background:var(--card);border:1px solid #2A2A2A;border-radius:20px;padding:20px;margin-top:16px}
+.patinete{text-align:center;font-size:34px;font-weight:900;line-height:1.05;margin-top:6px}
+.patinete b{color:var(--red)}
+.cliente{text-align:center;color:var(--muted);font-size:17px;margin-top:6px;word-break:break-word}
+.cliente strong{color:var(--white)}
+.btn{width:100%;border:0;border-radius:14px;padding:15px 16px;font-size:16px;font-weight:800;cursor:pointer}
+.btn-sound{background:var(--red);color:#fff;margin-top:16px}
+.btn-sound.ativo{background:#2E7D32}
+.hint{text-align:center;color:var(--muted);font-size:13px;margin-top:8px;line-height:1.4}
+.timer-wrap{text-align:center;padding:8px 0 4px}
+.label{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.timer{font-variant-numeric:tabular-nums;font-size:76px;font-weight:900;line-height:1;margin:8px 0 6px;letter-spacing:-.02em}
+body.warning .timer{color:var(--yellow)}
+body.expired .timer{color:var(--red)}
+.retorno{text-align:center;font-size:16px;color:var(--muted)}
+.retorno strong{color:var(--white);font-size:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AYÔ <span>MOBILIDADE ELÉTRICA</span></div>
+  <div class="sub">Orla de Marobá • Presidente Kennedy - ES</div>
+</header>
+
+<main id="app" hidden>
+  <button id="btnSom" class="btn btn-sound">🔊 Ativar Alerta Sonoro</button>
+  <p class="hint">Toque no botão acima para liberar o som de alerta no seu celular.</p>
+
+  <section class="card">
+    <div class="label" style="text-align:center">Você está com</div>
+    <div class="patinete">PATINETE <b id="numPatinete">#-</b></div>
+    <div class="cliente" id="nomeCliente"></div>
+    <div class="timer-wrap">
+      <div class="label">Tempo restante</div>
+      <div class="timer" id="timer">--:--</div>
+      <div class="retorno">Retornar ao ponto até <strong id="horaRetorno">--:--</strong></div>
+    </div>
+  </section>
+
+  <div id="bannerExpirado" class="banner" hidden>TEMPO ENCERRADO — RETORNE AO PONTO DA AYÔ</div>
+
+  <section id="excedenteBox" class="card excedente" hidden>
+    <div class="label" style="text-align:center;color:#FFB3B7">Tempo excedente</div>
+    <div class="timer timer-extra" id="timerExtra">+00:00</div>
+    <div class="extra-valor">Valor extra a pagar<br><strong id="valorExtra">R$ 0,00</strong></div>
+    <p class="hint" style="color:#ddd">Contado após os 2 minutos de tolerância.</p>
+  </section>
+
+  <section class="card aviso">
+    <div class="aviso-titulo">⚠️ Aviso importante</div>
+    <p>Tolerância de 2 minutos para retorno. Após esse prazo, será cobrado <strong>R$ 10,00 a cada 5 minutos extras.</strong></p>
+    <ul>
+      <li>Uso apenas para maiores de 18 anos</li>
+      <li>Sem garupa</li>
+      <li>Devolução no ponto da Ayô, na orla de Marobá</li>
+    </ul>
+  </section>
+
+  <p class="rodape">Não feche esta página. O tempo continua contando mesmo com a tela apagada — ele é calculado pela hora de término definida pelo operador.</p>
+</main>
+
+<main id="semLink" class="card vazio" hidden>
+  <div style="font-size:44px;text-align:center">🛴</div>
+  <h1>Link do seu patinete</h1>
+  <p>Esta página mostra o seu tempo de aluguel em tempo real.</p>
+  <p>Ela só funciona com o <strong>link personalizado</strong> que o operador da Ayô envia para o seu WhatsApp na hora da locação, com o número do patinete e a hora de término.</p>
+  <p>Se você acabou de alugar, aguarde a mensagem do operador ou chame a equipe da Ayô no ponto da orla de Marobá.</p>
+  <p style="color:var(--muted);font-size:14px;margin-top:14px">Ayô Mobilidade Elétrica — Praia de Marobá, Presidente Kennedy (ES)</p>
+</main>
+
+<style>
+.banner{background:var(--red);color:#fff;font-weight:900;text-align:center;padding:16px 12px;border-radius:14px;margin-top:16px;font-size:18px;line-height:1.25;animation:piscar .7s infinite}
+@keyframes piscar{0%,100%{opacity:1}50%{opacity:.55}}
+.excedente{border-color:var(--red);text-align:center}
+.timer-extra{font-size:52px;color:var(--red)}
+.extra-valor{font-size:16px;color:var(--muted);margin-top:4px}
+.extra-valor strong{color:#fff;font-size:30px}
+.aviso{border-left:5px solid var(--yellow)}
+.aviso-titulo{font-weight:900;margin-bottom:8px;font-size:17px}
+.aviso p{line-height:1.55;color:#EDEDED}
+.aviso ul{margin:12px 0 0 18px;color:var(--muted);line-height:1.6;font-size:14px}
+.rodape{text-align:center;color:var(--muted);font-size:13px;line-height:1.5;margin-top:16px;padding:0 6px}
+.vazio h1{text-align:center;font-size:22px;margin:12px 0}
+.vazio p{line-height:1.6;color:#EDEDED;margin-top:10px;text-align:center}
+</style>
+
+<script>
+(function(){
+  var params = new URLSearchParams(window.location.search);
+  var p = (params.get('p') || '').trim();
+  var fimRaw = (params.get('fim') || '').trim();
+  var nome = (params.get('nome') || '').trim();
+  var fim = fimRaw ? Number(fimRaw) : NaN;
+
+  var app = document.getElementById('app');
+  var semLink = document.getElementById('semLink');
+
+  if(!p || !fimRaw || !isFinite(fim) || fim <= 0){
+    semLink.hidden = false;
+    return;
+  }
+  app.hidden = false;
+
+  document.getElementById('numPatinete').textContent = '#' + p.replace(/^#/, '');
+  if(nome){
+    document.getElementById('nomeCliente').innerHTML = 'Olá, <strong></strong>';
+    document.getElementById('nomeCliente').querySelector('strong').textContent = nome;
+  }
+  var d = new Date(fim);
+  document.getElementById('horaRetorno').textContent =
+    String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+
+  var timerEl = document.getElementById('timer');
+  var extraBox = document.getElementById('excedenteBox');
+  var extraTimer = document.getElementById('timerExtra');
+  var extraValor = document.getElementById('valorExtra');
+  var banner = document.getElementById('bannerExpirado');
+
+  var audioCtx = null, somAtivo = false, beepTimer = null;
+  var vibrou1min = false, vibrouFim = false;
+
+  function fmt(ms){
+    var total = Math.max(0, Math.ceil(ms/1000));
+    var m = Math.floor(total/60), s = total%60;
+    return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+  function fmtExtra(ms){
+    var total = Math.floor(ms/1000);
+    var m = Math.floor(total/60), s = total%60;
+    return '+' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+  function vibrar(padrao){
+    if(navigator.vibrate){ try{ navigator.vibrate(padrao); }catch(e){} }
+  }
+  function beep(){
+    if(!somAtivo || !audioCtx) return;
+    try{
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      var t = audioCtx.currentTime;
+      [0,0.22].forEach(function(off){
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type='sine'; o.frequency.value=880;
+        g.gain.setValueAtTime(0.0001, t+off);
+        g.gain.exponentialRampToValueAtTime(0.25, t+off+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t+off+0.18);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t+off); o.stop(t+off+0.2);
+      });
+    }catch(e){}
+  }
+  function iniciarAlarme(){
+    if(beepTimer) return;
+    beep();
+    beepTimer = setInterval(beep, 1200);
+  }
+
+  document.getElementById('btnSom').addEventListener('click', function(){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      somAtivo = true;
+      this.textContent = '✅ Alerta Sonoro Ativado';
+      this.classList.add('ativo');
+      beep();
+      vibrar(80);
+      if(Date.now() >= fim) iniciarAlarme();
+    }catch(e){
+      this.textContent = '🔊 Ativar Alerta Sonoro';
+    }
+  });
+
+  function tick(){
+    var agora = Date.now();
+    var restante = fim - agora;
+
+    if(restante > 0){
+      timerEl.textContent = fmt(restante);
+      if(restante <= 60000){
+        document.body.classList.add('warning');
+        document.body.classList.remove('expired');
+        if(!vibrou1min){ vibrou1min = true; vibrar([200,100,200]); }
+      } else {
+        document.body.classList.remove('warning','expired');
+      }
+      return;
+    }
+
+    // Tempo esgotado
+    document.body.classList.remove('warning');
+    document.body.classList.add('expired');
+    timerEl.textContent = '00:00';
+    banner.hidden = false;
+    extraBox.hidden = false;
+    if(!vibrouFim){ vibrouFim = true; vibrar([300,100,300,100,300]); }
+    iniciarAlarme();
+
+    var excedente = agora - fim; // ms
+    extraTimer.textContent = fmtExtra(excedente);
+    var aposTolerancia = excedente - 120000; // 2 min
+    var valor = 0;
+    if(aposTolerancia > 0){
+      valor = Math.ceil(aposTolerancia / 300000) * 10; // R$10 a cada 5 min
+    }
+    extraValor.textContent = valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  }
+
+  tick();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>
