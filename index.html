@@ -195,7 +195,7 @@ if(!v.name){alert('Informe o nome do cliente.');return}
 v.pkgMin=+b.dataset.min;v.pkgPrice=+b.dataset.price;v.status='aguardando';v.silenced=false;save();render();
 }
 if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';v.codigo=0;save();render()}
-if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=1000+Math.floor(Math.random()*9000);v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
+if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=2112;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
 if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
 if(act==='silence'&&v){v.silenced=true;save();render()}
 if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;v.codigo=0;save();render()}}

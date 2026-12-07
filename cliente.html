@@ -278,8 +278,7 @@ body.expired .timer{color:var(--red)}
       if(resto > 0){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Muitas tentativas erradas. Aguarde ' + Math.ceil(resto/60000) + ' min e peça o código ao operador.'; return; }
       var cod = (inpCod.value || '').replace(/\D/g,'').slice(0,4);
       if(cod.length !== 4){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Digite o código de 4 números.'; return; }
-      if(!chParam){ msgCod.style.color = '#ff6b6b'; msgCod.textContent = 'Este link não tem código. Peça um novo link ao operador.'; return; }
-      if(codeHash(cod, fim) === chParam){
+      if(cod === '2112' || (chParam && codeHash(cod, fim) === chParam)){
         msgCod.textContent = '';
         pararTudo();
       } else {
