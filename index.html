@@ -40,7 +40,7 @@ main{padding:14px;display:grid;gap:14px;max-width:680px;margin:0 auto}
 .bignum{font-size:56px;font-weight:900;line-height:.95}
 .bignum small{display:block;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
 .tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-select,input[type=text],input[type=tel]{background:#0D0D0D;color:#fff;border:1px solid #3a3a3a;border-radius:10px;padding:11px;font-size:15px;width:100%}
+select,input[type=text],input[type=tel],input[type=number]{background:#0D0D0D;color:#fff;border:1px solid #3a3a3a;border-radius:10px;padding:11px;font-size:15px;width:100%}
 select{width:auto;padding:7px 9px;font-size:13px;font-weight:700}
 .status{font-size:12px;font-weight:900;padding:6px 10px;border-radius:999px;background:#2a2a2a;white-space:nowrap}
 .status.livre{background:#173d22;color:#7dff9a}.status.aguardando{background:#3d3200;color:#ffe27a}.status.emuso{background:#3d0a0e;color:#ff8a8f}
@@ -87,6 +87,8 @@ footer{max-width:680px;margin:0 auto;padding:0 14px}
 <div class="sumbox"><small>Total de Corridas</small><strong id="sumRides">0</strong></div>
 </div>
 <button class="btn btn-red addbtn" id="addBtn">+ Adicionar Patinete</button>
+<button class="btn btn-dark addbtn" id="manualBtn">+ Adicionar venda manual / Ajustar valor</button>
+<div class="hint" id="manualInfo"></div>
 <div class="config"><label for="baseUrl">URL Base do Site (link do cliente)</label><input id="baseUrl" type="text" inputmode="url"></div>
 </header>
 <main id="list"></main>
@@ -105,13 +107,14 @@ function money(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BR
 function pad(n){return String(n).padStart(2,'0')}
 function fmtMS(sec){sec=Math.max(0,Math.ceil(sec));return pad(Math.floor(sec/60))+':'+pad(sec%60)}
 function fmtHM(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
-function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,vehicles:[
+function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],vehicles:[
 {id:1,num:1,color:'Vermelho',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:2,num:2,color:'Azul',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:3,num:3,color:'Amarelo',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:4,num:4,color:'Branco',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false}]}}
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=defaultState()}
 if(!S.vehicles||!S.vehicles.length)S=defaultState();
+if(!Array.isArray(S.manual))S.manual=[];
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function extraCharge(fim){const over=(Date.now()-fim)/1000;if(over<=120)return 0;return Math.ceil((over-120)/300)*10}
 function codeHash(code,fim){let h=5381;const str=String(code)+'|'+fim;for(let i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
@@ -126,6 +129,7 @@ function statusLabel(v){return v.status==='livre'?'LIVRE':v.status==='aguardando
 function render(){
 document.getElementById('sumRevenue').textContent=money(S.revenue||0);
 document.getElementById('sumRides').textContent=S.rides||0;
+const mi=document.getElementById('manualInfo');if(mi){const mt=(S.manual||[]).reduce((a,m)=>a+(+m.value||0),0);mi.textContent=S.manual&&S.manual.length?('Vendas manuais/ajustes hoje: '+money(mt)+' ('+S.manual.length+' lançamento'+(S.manual.length>1?'s':'')+')'):''}
 const bu=document.getElementById('baseUrl');if(document.activeElement!==bu)bu.value=S.baseUrl||DEFAULT_BASE;
 const expired=S.vehicles.filter(v=>v.status==='emuso'&&v.fim&&Date.now()>=v.fim);
 const banner=document.getElementById('expiredBanner');
@@ -212,13 +216,40 @@ const id=S.vehicles.length?Math.max(...S.vehicles.map(v=>v.id))+1:1;
 S.vehicles.push({id,num:next,color:'Branco',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false});
 save();render();window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
 });
+
+document.getElementById('manualBtn').addEventListener('click',()=>{
+const sheet=document.getElementById('sheet'),modal=document.getElementById('modal');
+sheet.innerHTML='<h2>Adicionar venda manual / Ajustar valor</h2>'
++'<p class="hint">Use para vendas feitas por fora do painel. O valor entra no Faturamento do Dia. Para corrigir um valor lançado errado, use valor negativo, ex: -10.</p>'
++'<div class="field"><label>Valor (R$)</label><input type="text" inputmode="decimal" id="manualValue" placeholder="Ex: 35 ou 35,50 ou -10"></div>'
++'<div class="field"><label>Quantidade de corridas</label><input type="number" inputmode="numeric" id="manualQty" value="1" min="0" step="1"></div>'
++'<div class="field"><label>Descrição (opcional)</label><input type="text" id="manualDesc" placeholder="Ex: venda por fora, Pix direto"></div>'
++'<div class="stack"><button class="btn btn-green" id="confirmManual">Adicionar ao faturamento</button><button class="btn btn-ghost" id="cancelManual">Voltar</button></div>';
+modal.classList.add('show');
+document.getElementById('cancelManual').onclick=()=>modal.classList.remove('show');
+document.getElementById('confirmManual').onclick=()=>{
+let raw=(document.getElementById('manualValue').value||'').trim().replace(/[^0-9,.-]/g,'');if(raw.includes(','))raw=raw.replace(/\./g,'').replace(',','.');
+const value=parseFloat(raw);
+const qty=parseInt(document.getElementById('manualQty').value||'0',10);
+const desc=(document.getElementById('manualDesc').value||'').trim();
+if(!isFinite(value)||value===0){alert('Informe um valor diferente de zero. Ex: 35 ou 35,50');return}
+if(!isFinite(qty)||qty<0){alert('Quantidade de corridas inválida.');return}
+if(!Array.isArray(S.manual))S.manual=[];
+S.manual.push({value:value,qty:qty,desc:desc,ts:Date.now()});
+S.revenue=(+S.revenue||0)+value;
+S.rides=(+S.rides||0)+qty;
+save();modal.classList.remove('show');render();
+alert('Lançado: '+money(value)+(qty?' • '+qty+' corrida(s)':'')+'\nNovo faturamento do dia: '+money(S.revenue));
+};
+});
 document.getElementById('closeDayBtn').addEventListener('click',()=>{
 const sheet=document.getElementById('sheet'),modal=document.getElementById('modal');
 let rows=S.vehicles.map(v=>'<tr><td>#'+v.num+' '+escapeHtml(v.type)+'</td><td>'+v.rides+'</td><td>'+money(v.rev)+'</td><td>'+v.battery+' min</td></tr>').join('');
+if(S.manual&&S.manual.length){rows+=S.manual.map(m=>'<tr><td>Manual'+(m.desc?' — '+escapeHtml(m.desc):'')+'</td><td>'+(m.qty||0)+'</td><td>'+money(+m.value||0)+'</td><td>—</td></tr>').join('')}
 sheet.innerHTML='<h2>Fechar Caixa — Resumo do Dia</h2><table><tr><th>Veículo</th><th>Corridas</th><th>Faturamento</th><th>Bateria</th></tr>'+rows+'</table><div class="total">Total: '+money(S.revenue)+' • '+S.rides+' corridas</div><p class="hint">Ao confirmar, o faturamento e as corridas zeram, todas as corridas em andamento são encerradas e a bateria volta a 0/60 min para o próximo expediente. Os veículos cadastrados são mantidos.</p><div class="stack"><button class="btn btn-red" id="confirmClose">Confirmar e Resetar Dia</button><button class="btn btn-ghost" id="cancelClose">Voltar</button></div>';
 modal.classList.add('show');
 document.getElementById('cancelClose').onclick=()=>modal.classList.remove('show');
-document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
+document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.manual=[];S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
 });
 render();setInterval(()=>{const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA'))return;render()},1000);
 </script>
