@@ -42,8 +42,8 @@ body.expired .timer{color:var(--red)}
 </header>
 
 <main id="app" hidden>
-  <button id="btnSom" class="btn btn-sound">🔊 Ativar Alerta Sonoro</button>
-  <p class="hint">Toque no botão acima para liberar o som de alerta no seu celular.</p>
+  <button id="btnSom" class="btn btn-sound">🔊 Toque aqui: ativar som + vibração</button>
+  <p class="hint">Toque no botão acima e deixe esta página aberta. A tela fica acesa e o celular vibra e apita quando estiver na hora de voltar.</p>
 
   <section class="card">
     <div class="label" style="text-align:center">Você está com</div>
@@ -53,6 +53,8 @@ body.expired .timer{color:var(--red)}
       <div class="label">Tempo restante</div>
       <div class="timer" id="timer">--:--</div>
       <div class="retorno">Retornar ao ponto até <strong id="horaRetorno">--:--</strong></div>
+      <div id="fraseTempo" style="text-align:center;font-weight:900;font-size:19px;margin-top:12px">Aproveite seu passeio! 🛴</div>
+      <div style="height:16px;background:#0D0D0D;border:1px solid #333;border-radius:999px;overflow:hidden;margin-top:12px"><div id="barraTempo" style="height:100%;width:100%;background:#2ecc71;transition:width .3s"></div></div>
     </div>
   </section>
 
@@ -132,6 +134,7 @@ body.expired .timer{color:var(--red)}
   var fim = fimRaw ? Number(fimRaw) : NaN;
 
   var chParam = (params.get('ch') || '').trim();
+  var durMin = Number(params.get('dur') || 0);
   function codeHash(code,fim){var h=5381;var str=String(code)+'|'+fim;for(var i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
 
   var app = document.getElementById('app');
@@ -159,7 +162,7 @@ body.expired .timer{color:var(--red)}
   var banner = document.getElementById('bannerExpirado');
 
   var audioCtx = null, somAtivo = false, beepTimer = null;
-  var vibrou1min = false, vibrouFim = false;
+  var vibrou1min = false, vibrouFim = false, avisou2min=false, avisou1min=false, avisouFim=false, ultimaVibracaoExtra=0;
 
   function fmt(ms){
     var total = Math.max(0, Math.ceil(ms/1000));
@@ -196,7 +199,34 @@ body.expired .timer{color:var(--red)}
     beepTimer = setInterval(beep, 1200);
   }
 
-  document.getElementById('btnSom').addEventListener('click', function(){
+  
+  function falar(texto){
+    if(!somAtivo) return;
+    try{
+      var u=new SpeechSynthesisUtterance(texto); u.lang='pt-BR'; u.rate=1;
+      window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function notificar(titulo,texto){
+    try{
+      if('Notification' in window && Notification.permission==='granted'){
+        new Notification(titulo,{body:texto,icon:''});
+      }
+    }catch(e){}
+  }
+  var wakeLock=null;
+  function manterTelaAcesa(){
+    try{
+      if('wakeLock' in navigator){
+        navigator.wakeLock.request('screen').then(function(w){wakeLock=w}).catch(function(){});
+      }
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible' && !devolvido) manterTelaAcesa();
+  });
+  manterTelaAcesa();
+document.getElementById('btnSom').addEventListener('click', function(){
     try{
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -205,9 +235,11 @@ body.expired .timer{color:var(--red)}
       this.classList.add('ativo');
       beep();
       vibrar(80);
+      manterTelaAcesa();
+      try{ if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); }catch(e){}
       if(Date.now() >= fim) iniciarAlarme();
     }catch(e){
-      this.textContent = '🔊 Ativar Alerta Sonoro';
+      this.textContent = '🔊 Toque aqui: ativar som + vibração';
     }
   });
 
@@ -232,14 +264,38 @@ body.expired .timer{color:var(--red)}
     var agora = Date.now();
     var restante = fim - agora;
 
+    var frase=document.getElementById('fraseTempo');
+    var barra=document.getElementById('barraTempo');
     if(restante > 0){
       timerEl.textContent = fmt(restante);
+      document.title = fmt(restante)+' — Ayô, seu tempo';
+      if(barra && durMin>0){
+        var pct=Math.max(0,Math.min(100,restante/(durMin*60000)*100));
+        barra.style.width=pct+'%';
+        barra.style.background = restante<=60000 ? '#E50914' : (restante<=120000 ? '#FFC107' : '#2ecc71');
+      }
+      if(restante <= 120000 && !avisou2min){
+        avisou2min=true; vibrar([250,120,250]); beep();
+        falar('Ayô informa: faltam dois minutos. Hora de voltar para o ponto.');
+        notificar('Ayô — faltam 2 minutos','Hora de voltar para o ponto da Ayô.');
+      }
       if(restante <= 60000){
         document.body.classList.add('warning');
         document.body.classList.remove('expired');
-        if(!vibrou1min){ vibrou1min = true; vibrar([200,100,200]); }
+        if(frase) frase.textContent='⏰ Falta 1 minuto — volte para o ponto!';
+        if(!vibrou1min){ vibrou1min = true; vibrar([300,120,300,120,300]); }
+        if(!avisou1min){
+          avisou1min=true; beep();
+          falar('Falta um minuto. Volte para o ponto da Ayô.');
+          notificar('Ayô — falta 1 minuto','Volte para o ponto da Ayô.');
+        }
+      } else if(restante <= 120000){
+        document.body.classList.add('warning');
+        document.body.classList.remove('expired');
+        if(frase) frase.textContent='🛴 Hora de voltar — faltam 2 minutos';
       } else {
         document.body.classList.remove('warning','expired');
+        if(frase) frase.textContent='Aproveite seu passeio! 🛴';
       }
       return;
     }
@@ -248,6 +304,11 @@ body.expired .timer{color:var(--red)}
     document.body.classList.remove('warning');
     document.body.classList.add('expired');
     timerEl.textContent = '00:00';
+    document.title = 'TEMPO ENCERRADO — Ayô';
+    if(frase) frase.textContent='⏰ Tempo encerrado — retorne ao ponto';
+    if(barra){barra.style.width='0%';barra.style.background='#E50914'}
+    if(!avisouFim){avisouFim=true;falar('Tempo encerrado. Retorne ao ponto da Ayô.');notificar('Ayô — tempo encerrado','Retorne ao ponto da Ayô.');}
+    if(Date.now()-ultimaVibracaoExtra>15000){ultimaVibracaoExtra=Date.now();vibrar([200,100,200]);}
     banner.hidden = false;
     extraBox.hidden = false;
     if(!vibrouFim){ vibrouFim = true; vibrar([300,100,300,100,300]); }
