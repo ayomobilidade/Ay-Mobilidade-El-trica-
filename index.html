@@ -108,7 +108,7 @@ function money(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BR
 function pad(n){return String(n).padStart(2,'0')}
 function fmtMS(sec){sec=Math.max(0,Math.ceil(sec));return pad(Math.floor(sec/60))+':'+pad(sec%60)}
 function fmtHM(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
-function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],vehicles:[
+function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],sales:[],vehicles:[
 {id:1,num:1,color:'Vermelho',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:2,num:2,color:'Azul',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:3,num:3,color:'Amarelo',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
@@ -116,6 +116,7 @@ function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=defaultState()}
 if(!S.vehicles||!S.vehicles.length)S=defaultState();
 if(!Array.isArray(S.manual))S.manual=[];
+if(!Array.isArray(S.sales))S.sales=[];
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function extraCharge(fim){const over=(Date.now()-fim)/1000;if(over<=120)return 0;return Math.ceil((over-120)/300)*10}
 function codeHash(code,fim){let h=5381;const str=String(code)+'|'+fim;for(let i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
@@ -200,10 +201,10 @@ if(!v.name){alert('Informe o nome do cliente.');return}
 v.pkgMin=+b.dataset.min;v.pkgPrice=+b.dataset.price;v.status='aguardando';v.silenced=false;save();render();
 }
 if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';v.codigo=0;save();render()}
-if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=2112;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;save();render()}
-if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
+if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=2112;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;S.sales.push({name:v.name||'Cliente',value:v.pkgPrice,min:v.pkgMin,num:v.num,type:v.type,note:'corrida',ts:Date.now()});save();render()}
+if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;S.sales.push({name:v.name||'Cliente',value:p,min:m,num:v.num,type:v.type,note:'renovação',ts:Date.now()});v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
 if(act==='silence'&&v){v.silenced=true;save();render()}
-if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;v.codigo=0;save();render()}}
+if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nValor extra por atraso a cobrar: '+money(extra);if(confirm(msg)){if(extra>0){S.revenue+=extra;v.rev+=extra;S.sales.push({name:v.name||'Cliente',value:extra,min:0,num:v.num,type:v.type,note:'tempo extra/atraso',ts:Date.now()})}v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;v.codigo=0;save();render()}}
 if(act==='send'&&v){
 const link=clientLink(v);
 const txt='Olá, '+v.name+'! Aqui é da Ayô Mobilidade Elétrica. 🛴\nSeu cronômetro do Patinete #'+v.num+' está aqui — acompanhe seu tempo em tempo real:\n'+link+'\nDevolver até '+fmtHM(v.fim)+' no nosso ponto na orla de Marobá. Obrigado!';
@@ -236,6 +237,7 @@ const desc=(document.getElementById('manualDesc').value||'').trim();
 if(!isFinite(value)||value===0){alert('Informe um valor diferente de zero. Ex: 35 ou 35,50');return}
 if(!isFinite(qty)||qty<0){alert('Quantidade de corridas inválida.');return}
 if(!Array.isArray(S.manual))S.manual=[];
+if(!Array.isArray(S.sales))S.sales=[];
 S.manual.push({value:value,qty:qty,desc:desc,ts:Date.now()});
 S.revenue=(+S.revenue||0)+value;
 S.rides=(+S.rides||0)+qty;
@@ -245,20 +247,26 @@ alert('Lançado: '+money(value)+(qty?' • '+qty+' corrida(s)':'')+'\nNovo fatur
 });
 
 function daySummaryText(){
+const NL=String.fromCharCode(10);
 const d=new Date();const data=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();
-let txt='Ayô Mobilidade Elétrica — Resumo do dia '+data+'\n';
-txt+='Faturamento: '+money(S.revenue||0)+'\nCorridas: '+(S.rides||0)+'\n';
-S.vehicles.forEach(v=>{txt+='\n#'+v.num+' '+v.type+': '+v.rides+' corrida(s) • '+money(v.rev||0)+' • bateria '+v.battery+' min'});
-if(S.manual&&S.manual.length){txt+='\n\nVendas manuais/ajustes:';S.manual.forEach(m=>{txt+='\n- '+money(+m.value||0)+' • '+(m.qty||0)+' corrida(s)'+(m.desc?' • '+m.desc:'')})}
+let txt='Ayô Mobilidade Elétrica — Resumo do dia '+data+NL;
+txt+='Faturamento total: '+money(S.revenue||0)+NL+'Corridas: '+(S.rides||0)+NL;
+txt+=NL+'Pessoas e valores cobrados no painel:';
+if(S.sales&&S.sales.length){S.sales.forEach(x=>{txt+=NL+'- '+fmtHM(x.ts)+' • '+(x.name||'Cliente')+' • #'+x.num+' '+x.type+(x.min?' • '+x.min+' min':'')+' • '+money(+x.value||0)+(x.note?' • '+x.note:'')})}else{txt+=NL+'- Nenhuma corrida registrada no painel hoje (registros começam a partir desta atualização).'}
+txt+=NL+NL+'Adicionado por fora do site (manual):';
+if(S.manual&&S.manual.length){S.manual.forEach(m=>{txt+=NL+'- '+fmtHM(m.ts||Date.now())+' • '+(m.desc||'Venda manual')+' • '+(m.qty||0)+' corrida(s) • '+money(+m.value||0)})}else{txt+=NL+'- Nada adicionado por fora.'}
+txt+=NL+NL+'Por veículo:';
+S.vehicles.forEach(v=>{txt+=NL+'#'+v.num+' '+v.type+': '+v.rides+' corrida(s) • '+money(v.rev||0)+' • bateria '+v.battery+' min'});
 return txt;
 }
 function daySummaryCSV(){
+const NL=String.fromCharCode(10);
 const d=new Date();const data=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-let rows=[['data','item','corridas','faturamento','bateria_min']];
-S.vehicles.forEach(v=>rows.push([data,'#'+v.num+' '+v.type,v.rides,(+v.rev||0).toFixed(2).replace('.',','),v.battery]));
-(S.manual||[]).forEach(m=>rows.push([data,'Manual'+(m.desc?' - '+m.desc:''),m.qty||0,(+m.value||0).toFixed(2).replace('.',','),'']));
-rows.push([data,'TOTAL',S.rides||0,(+S.revenue||0).toFixed(2).replace('.',','),'']);
-return rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+let rows=[['data','hora','origem','pessoa_ou_descricao','veiculo','minutos','corridas','valor','observacao']];
+(S.sales||[]).forEach(x=>rows.push([data,fmtHM(x.ts),'painel',x.name||'Cliente','#'+x.num+' '+x.type,x.min||'',x.note==='corrida'?1:0,(+x.value||0).toFixed(2).replace('.',','),x.note||'']));
+(S.manual||[]).forEach(m=>rows.push([data,fmtHM(m.ts||Date.now()),'por_fora_manual',m.desc||'Venda manual','','',m.qty||0,(+m.value||0).toFixed(2).replace('.',','),'adicionado por fora do site']));
+rows.push([data,'','TOTAL','','','',S.rides||0,(+S.revenue||0).toFixed(2).replace('.',','),'faturamento total do dia']);
+return rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join(NL);
 }
 document.getElementById('exportBtn').addEventListener('click',()=>{
 const sheet=document.getElementById('sheet'),modal=document.getElementById('modal');
@@ -284,7 +292,7 @@ if(S.manual&&S.manual.length){rows+=S.manual.map(m=>'<tr><td>Manual'+(m.desc?' �
 sheet.innerHTML='<h2>Fechar Caixa — Resumo do Dia</h2><table><tr><th>Veículo</th><th>Corridas</th><th>Faturamento</th><th>Bateria</th></tr>'+rows+'</table><div class="total">Total: '+money(S.revenue)+' • '+S.rides+' corridas</div><p class="hint">Ao confirmar, o faturamento e as corridas zeram, todas as corridas em andamento são encerradas e a bateria volta a 0/60 min para o próximo expediente. Os veículos cadastrados são mantidos.</p><div class="stack"><button class="btn btn-red" id="confirmClose">Confirmar e Resetar Dia</button><button class="btn btn-ghost" id="cancelClose">Voltar</button></div>';
 modal.classList.add('show');
 document.getElementById('cancelClose').onclick=()=>modal.classList.remove('show');
-document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.manual=[];S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
+document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.manual=[];S.sales=[];S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
 });
 render();setInterval(()=>{const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA'))return;render()},1000);
 </script>
