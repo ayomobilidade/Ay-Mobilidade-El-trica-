@@ -93,6 +93,7 @@ footer{max-width:680px;margin:0 auto;padding:0 14px}
 </header>
 <main id="list"></main>
 <footer>
+<button class="btn btn-green" id="exportBtn" style="margin-bottom:8px">Exportar lucro do dia</button>
 <button class="btn btn-red" id="closeDayBtn">Fechar Caixa / Resetar Dia</button>
 <p class="hint">Funciona 100% offline: todo o estado fica salvo no localStorage deste aparelho, mesmo com a tela bloqueada ou o navegador fechado. O cronômetro usa a hora exata de término, não atrasa.</p>
 </footer>
@@ -240,6 +241,40 @@ S.revenue=(+S.revenue||0)+value;
 S.rides=(+S.rides||0)+qty;
 save();modal.classList.remove('show');render();
 alert('Lançado: '+money(value)+(qty?' • '+qty+' corrida(s)':'')+'\nNovo faturamento do dia: '+money(S.revenue));
+};
+});
+
+function daySummaryText(){
+const d=new Date();const data=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();
+let txt='Ayô Mobilidade Elétrica — Resumo do dia '+data+'\n';
+txt+='Faturamento: '+money(S.revenue||0)+'\nCorridas: '+(S.rides||0)+'\n';
+S.vehicles.forEach(v=>{txt+='\n#'+v.num+' '+v.type+': '+v.rides+' corrida(s) • '+money(v.rev||0)+' • bateria '+v.battery+' min'});
+if(S.manual&&S.manual.length){txt+='\n\nVendas manuais/ajustes:';S.manual.forEach(m=>{txt+='\n- '+money(+m.value||0)+' • '+(m.qty||0)+' corrida(s)'+(m.desc?' • '+m.desc:'')})}
+return txt;
+}
+function daySummaryCSV(){
+const d=new Date();const data=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+let rows=[['data','item','corridas','faturamento','bateria_min']];
+S.vehicles.forEach(v=>rows.push([data,'#'+v.num+' '+v.type,v.rides,(+v.rev||0).toFixed(2).replace('.',','),v.battery]));
+(S.manual||[]).forEach(m=>rows.push([data,'Manual'+(m.desc?' - '+m.desc:''),m.qty||0,(+m.value||0).toFixed(2).replace('.',','),'']));
+rows.push([data,'TOTAL',S.rides||0,(+S.revenue||0).toFixed(2).replace('.',','),'']);
+return rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+}
+document.getElementById('exportBtn').addEventListener('click',()=>{
+const sheet=document.getElementById('sheet'),modal=document.getElementById('modal');
+const txt=daySummaryText();
+sheet.innerHTML='<h2>Exportar lucro do dia</h2><div class="clientinfo" style="white-space:pre-wrap">'+escapeHtml(txt)+'</div>'
++'<div class="stack"><button class="btn btn-wa" id="exportWhats">Enviar no WhatsApp</button><button class="btn btn-dark" id="exportCopy">Copiar resumo</button><button class="btn btn-dark" id="exportCsv">Baixar planilha (CSV)</button><button class="btn btn-ghost" id="exportClose">Voltar</button></div>'
++'<p class="hint">Exportar não zera o caixa. Para zerar, use Fechar Caixa depois de exportar.</p>';
+modal.classList.add('show');
+document.getElementById('exportClose').onclick=()=>modal.classList.remove('show');
+document.getElementById('exportWhats').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+document.getElementById('exportCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);alert('Resumo copiado!')}catch(e){alert(txt)}};
+document.getElementById('exportCsv').onclick=()=>{
+const blob=new Blob(['\ufeff'+daySummaryCSV()],{type:'text/csv;charset=utf-8'});
+const a=document.createElement('a');const d=new Date();
+a.href=URL.createObjectURL(blob);a.download='ayo-lucro-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.csv';
+document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 });
 document.getElementById('closeDayBtn').addEventListener('click',()=>{
