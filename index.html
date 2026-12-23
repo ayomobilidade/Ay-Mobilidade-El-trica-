@@ -75,6 +75,9 @@ footer{max-width:680px;margin:0 auto;padding:0 14px}
 .sheet td,.sheet th{border-bottom:1px solid #333;padding:8px 4px;text-align:left}
 .total{font-size:20px;font-weight:900;margin:12px 0}
 .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+.ranking{background:var(--card);border:1px solid #2b2b2b;border-radius:12px;padding:12px;margin-top:10px}
+.ranking h2{font-size:14px;margin-bottom:6px}.ranking .top{color:#2ecc71;font-weight:900}
+.ranking table{width:100%;border-collapse:collapse;font-size:12px}.ranking td,.ranking th{border-bottom:1px solid #2b2b2b;padding:6px 4px;text-align:left}.ranking .r{text-align:right}
 </style>
 </head>
 <body>
@@ -86,6 +89,7 @@ footer{max-width:680px;margin:0 auto;padding:0 14px}
 <div class="sumbox"><small>Faturamento do Dia (R$)</small><strong class="money" id="sumRevenue">R$ 0,00</strong></div>
 <div class="sumbox"><small>Total de Corridas</small><strong id="sumRides">0</strong></div>
 </div>
+<div class="ranking" id="rankingBox"></div>
 <button class="btn btn-red addbtn" id="addBtn">+ Adicionar Patinete</button>
 <button class="btn btn-dark addbtn" id="manualBtn">+ Adicionar venda manual / Ajustar valor</button>
 <div class="hint" id="manualInfo"></div>
@@ -101,6 +105,7 @@ footer{max-width:680px;margin:0 auto;padding:0 14px}
 <script>
 const KEY='ayoControle_v2';
 const PACKAGES=[{min:5,price:10},{min:10,price:15},{min:15,price:20}];
+const INITIAL_MIN=1; // minuto inicial para o cliente abrir o link e ver o tempo total
 const COLORS=['Vermelho','Azul','Amarelo','Branco','Preto','Verde','Rosa','Laranja'];
 const TYPES=['Patinete','Bicicleta Elétrica','Scooter','Triciclo','Outro'];
 const DEFAULT_BASE='https://ayomobilidade.github.io/Ay-Mobilidade-El-trica-';
@@ -109,7 +114,7 @@ function money(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BR
 function pad(n){return String(n).padStart(2,'0')}
 function fmtMS(sec){sec=Math.max(0,Math.ceil(sec));return pad(Math.floor(sec/60))+':'+pad(sec%60)}
 function fmtHM(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
-function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],sales:[],vehicles:[
+function defaultState(){return{baseUrl:DEFAULT_BASE,revenue:0,rides:0,manual:[],sales:[],history:[],vehicles:[
 {id:1,num:1,color:'Vermelho',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:2,num:2,color:'Azul',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
 {id:3,num:3,color:'Amarelo',type:'Patinete',battery:0,status:'livre',name:'',whats:'',pkgMin:0,pkgPrice:0,fim:0,rev:0,rides:0,silenced:false},
@@ -118,10 +123,42 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaultState()}catch(e){S=def
 if(!S.vehicles||!S.vehicles.length)S=defaultState();
 if(!Array.isArray(S.manual))S.manual=[];
 if(!Array.isArray(S.sales))S.sales=[];
+if(!Array.isArray(S.history))S.history=[];
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function extraCharge(fim){const over=(Date.now()-fim)/1000;if(over<=120)return 0;return Math.ceil((over-120)/300)*10}
 function codeHash(code,fim){let h=5381;const str=String(code)+'|'+fim;for(let i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))|0}return (h>>>0).toString(36)}
-function clientLink(v){const base=(S.baseUrl||DEFAULT_BASE).replace(/\/+$/,'');return base+'/cliente.html?p='+encodeURIComponent(v.num)+'&fim='+v.fim+'&nome='+encodeURIComponent(v.name||'Cliente')+'&dur='+v.pkgMin+'&ch='+codeHash(v.codigo||0,v.fim)}
+function clientLink(v){const base=(S.baseUrl||DEFAULT_BASE).replace(/\/+$/,'');return base+'/cliente.html?p='+encodeURIComponent(v.num)+'&fim='+v.fim+'&nome='+encodeURIComponent(v.name||'Cliente')+'&dur='+(v.pkgMin+INITIAL_MIN)+'&ch='+codeHash(v.codigo||0,v.fim)}
+
+function dateKey(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function allSales(){let out=(S.sales||[]).slice();(S.history||[]).forEach(h=>{(h.sales||[]).forEach(x=>out.push(x))});return out}
+function vehicleStats(){
+ const now=new Date(),today=dateKey(now.getTime());
+ const weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime();
+ const sales=allSales();
+ const days=new Set(sales.filter(x=>x.ts>=weekStart).map(x=>dateKey(x.ts)));
+ const divisor=Math.max(1,days.size);
+ const map={};
+ S.vehicles.forEach(v=>{map[v.num]={num:v.num,type:v.type,todayRides:0,todayMin:0,todayRev:0,weekRides:0,weekRev:0}});
+ sales.forEach(x=>{
+  if(!map[x.num])map[x.num]={num:x.num,type:x.type||'Patinete',todayRides:0,todayMin:0,todayRev:0,weekRides:0,weekRev:0};
+  const st=map[x.num];
+  if(x.ts>=weekStart){if(x.note==='corrida')st.weekRides+=1;st.weekRev+=(+x.value||0)}
+  if(dateKey(x.ts)===today){if(x.note==='corrida')st.todayRides+=1;st.todayMin+=(+x.min||0);st.todayRev+=(+x.value||0)}
+ });
+ return Object.values(map).map(st=>({...st,avgRides:st.weekRides/divisor,avgRev:st.weekRev/divisor,days:days.size}))
+  .sort((a,b)=>b.todayRides-a.todayRides||b.todayRev-a.todayRev||b.weekRides-a.weekRides||a.num-b.num);
+}
+function rankingHTML(){
+ const stats=vehicleStats();
+ const top=stats.find(st=>st.todayRides>0);
+ let h='<h2>🏆 Mais alugado do dia</h2>';
+ h+=top?'<div class="top">#'+top.num+' '+escapeHtml(top.type)+' — '+top.todayRides+' aluguel(is) hoje • '+top.todayMin+' min • '+money(top.todayRev)+'</div>'
+       :'<div class="hint" style="margin:0">Nenhum aluguel registrado hoje ainda.</div>';
+ h+='<table><tr><th>Veículo</th><th>Hoje</th><th>Min</th><th class="r">Hoje R$</th><th class="r">Média/dia*</th></tr>';
+ stats.forEach(st=>{h+='<tr><td>#'+st.num+' '+escapeHtml(st.type)+'</td><td>'+st.todayRides+'</td><td>'+st.todayMin+'</td><td class="r">'+money(st.todayRev)+'</td><td class="r">'+st.avgRides.toFixed(1).replace('.',',')+' alug. • '+money(st.avgRev)+'</td></tr>'});
+ h+='</table><p class="hint">*Média dos últimos 7 dias, dividida pelos dias com registro ('+Math.max(1,stats[0]?stats[0].days:1)+' dia(s)). Renovações contam nos minutos e no valor, não como novo aluguel.</p>';
+ return h;
+}
 let audioCtx=null,beepTimer=null;
 function ensureAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
 function beep(){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.35);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.4)}
@@ -133,6 +170,7 @@ function render(){
 document.getElementById('sumRevenue').textContent=money(S.revenue||0);
 document.getElementById('sumRides').textContent=S.rides||0;
 const mi=document.getElementById('manualInfo');if(mi){const mt=(S.manual||[]).reduce((a,m)=>a+(+m.value||0),0);mi.textContent=S.manual&&S.manual.length?('Vendas manuais/ajustes hoje: '+money(mt)+' ('+S.manual.length+' lançamento'+(S.manual.length>1?'s':'')+')'):''}
+const rb=document.getElementById('rankingBox');if(rb)rb.innerHTML=rankingHTML();
 const bu=document.getElementById('baseUrl');if(document.activeElement!==bu)bu.value=S.baseUrl||DEFAULT_BASE;
 const expired=S.vehicles.filter(v=>v.status==='emuso'&&v.fim&&Date.now()>=v.fim);
 const banner=document.getElementById('expiredBanner');
@@ -155,7 +193,7 @@ body='<div class="field"><label>Nome do Cliente</label><input type="text" placeh
 +'<p class="hint">Toque no pacote para reservar — o relógio só começa ao entregar o patinete.</p>';
 }else if(v.status==='aguardando'){
 body='<div class="clientinfo">Cliente: <strong>'+escapeHtml(v.name||'—')+'</strong><br>Pacote: <strong>'+v.pkgMin+' min • '+money(v.pkgPrice)+' • PAGO</strong>'+(v.whats?'<br>WhatsApp: '+escapeHtml(v.whats):'')+'</div>'
-+'<div class="timer">'+fmtMS(v.pkgMin*60)+'</div><div class="timer-sub">Cronômetro parado — aguardando saída</div>'
++'<div class="timer">'+fmtMS((v.pkgMin+INITIAL_MIN)*60)+'</div><div class="timer-sub">Cronômetro parado — aguardando saída<br>Já inclui <strong>1 min inicial</strong> para o cliente abrir o link</div>'
 +'<div class="stack"><button class="btn btn-green" data-act="start" data-id="'+v.id+'" style="font-size:18px;padding:18px">ENTREGAR E INICIAR TEMPO</button><button class="btn btn-ghost" data-act="cancel" data-id="'+v.id+'">Cancelar</button></div>';
 }else{
 const over=isExp?(Date.now()-v.fim)/1000:0;
@@ -202,7 +240,7 @@ if(!v.name){alert('Informe o nome do cliente.');return}
 v.pkgMin=+b.dataset.min;v.pkgPrice=+b.dataset.price;v.status='aguardando';v.silenced=false;save();render();
 }
 if(act==='cancel'&&v){v.status='livre';v.pkgMin=0;v.pkgPrice=0;v.name='';v.whats='';v.codigo=0;save();render()}
-if(act==='start'&&v){v.fim=Date.now()+v.pkgMin*60000;v.codigo=2112;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin;S.sales.push({name:v.name||'Cliente',value:v.pkgPrice,min:v.pkgMin,num:v.num,type:v.type,note:'corrida',ts:Date.now()});save();render()}
+if(act==='start'&&v){v.fim=Date.now()+(v.pkgMin+INITIAL_MIN)*60000;v.codigo=2112;v.status='emuso';v.silenced=false;S.revenue+=v.pkgPrice;S.rides+=1;v.rev+=v.pkgPrice;v.rides+=1;v.battery+=v.pkgMin+INITIAL_MIN;S.sales.push({name:v.name||'Cliente',value:v.pkgPrice,min:v.pkgMin,num:v.num,type:v.type,note:'corrida',ts:Date.now()});save();render()}
 if(act==='renew'&&v){const m=+b.dataset.min,p=+b.dataset.price;v.fim+=m*60000;v.pkgMin+=m;v.pkgPrice+=p;S.revenue+=p;v.rev+=p;v.battery+=m;S.sales.push({name:v.name||'Cliente',value:p,min:m,num:v.num,type:v.type,note:'renovação',ts:Date.now()});v.silenced=false;save();render();alert('Tempo renovado! Novo término às '+fmtHM(v.fim)+'. Envie o cronômetro atualizado ao cliente.')}
 if(act==='silence'&&v){v.silenced=true;save();render()}
 if(act==='finish'&&v){const extra=v.fim?extraCharge(v.fim):0;let msg='Finalizar a corrida do Patinete #'+v.num+'?';if(extra>0)msg+='\n\nTempo extra calculado: '+money(extra)+'\nO acréscimo NÃO entra direto no faturamento.';if(confirm(msg)){let cobrarExtra=false;if(extra>0){cobrarExtra=confirm('Cobrar o acréscimo de '+money(extra)+' de '+(v.name||'Cliente')+'?\n\nOK = cobrar e lançar no faturamento\nCancelar = NÃO cobrar (flexibilidade)')}if(extra>0&&cobrarExtra){S.revenue+=extra;v.rev+=extra;S.sales.push({name:v.name||'Cliente',value:extra,min:0,num:v.num,type:v.type,note:'tempo extra/atraso',ts:Date.now()})}v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false;v.codigo=0;save();render()}}
@@ -263,6 +301,8 @@ txt+=NL+'Pessoas e valores cobrados no painel:';
 if(S.sales&&S.sales.length){S.sales.forEach(x=>{txt+=NL+'- '+fmtHM(x.ts)+' • '+(x.name||'Cliente')+' • #'+x.num+' '+x.type+(x.min?' • '+x.min+' min':'')+' • '+money(+x.value||0)+(x.note?' • '+x.note:'')})}else{txt+=NL+'- Nenhuma corrida registrada no painel hoje (registros começam a partir desta atualização).'}
 txt+=NL+NL+'Adicionado por fora do site (manual):';
 if(S.manual&&S.manual.length){S.manual.forEach(m=>{txt+=NL+'- '+fmtHM(m.ts||Date.now())+' • '+(m.desc||'Venda manual')+' • '+(m.qty||0)+' corrida(s) • '+money(+m.value||0)})}else{txt+=NL+'- Nada adicionado por fora.'}
+txt+=NL+NL+'Ranking — mais alugado do dia (média dos últimos 7 dias por dia com registro):';
+vehicleStats().forEach((st,i)=>{txt+=NL+(i+1)+'º #'+st.num+' '+st.type+': '+st.todayRides+' aluguel(is) hoje • '+st.todayMin+' min • '+money(st.todayRev)+' • média '+st.avgRides.toFixed(1).replace('.',',')+' aluguel(is)/dia • '+money(st.avgRev)+'/dia'});
 txt+=NL+NL+'Por veículo:';
 S.vehicles.forEach(v=>{txt+=NL+'#'+v.num+' '+v.type+': '+v.rides+' corrida(s) • '+money(v.rev||0)+' • bateria '+v.battery+' min'});
 return txt;
@@ -289,6 +329,7 @@ document.getElementById('exportDoc').onclick=()=>{
 const d=new Date();const data=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();
 const salesRows=(S.sales&&S.sales.length)?S.sales.map(x=>'<tr><td>'+fmtHM(x.ts)+'</td><td>'+escapeHtml(x.name||'Cliente')+'</td><td>#'+x.num+' '+escapeHtml(x.type)+'</td><td>'+(x.min?x.min+' min':'—')+'</td><td>'+escapeHtml(x.note||'')+'</td><td class="r">'+money(+x.value||0)+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">Nenhuma locação registrada no painel hoje.</td></tr>';
 const manualRows=(S.manual&&S.manual.length)?S.manual.map(m=>'<tr><td>'+fmtHM(m.ts||Date.now())+'</td><td>'+escapeHtml(m.desc||'Venda manual')+'</td><td>'+(m.qty||0)+'</td><td class="r">'+money(+m.value||0)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">Nada adicionado por fora do site.</td></tr>';
+const rankingRows=vehicleStats().map((st,i)=>'<tr><td>'+(i+1)+'º #'+st.num+' '+escapeHtml(st.type)+'</td><td>'+st.todayRides+'</td><td>'+st.todayMin+' min</td><td>'+st.avgRides.toFixed(1).replace('.',',')+' alug./dia</td><td class="r">'+money(st.todayRev)+'</td></tr>').join('');
 const vehicleRows=S.vehicles.map(v=>'<tr><td>#'+v.num+' '+escapeHtml(v.type)+'</td><td>'+v.rides+'</td><td>'+v.battery+' min</td><td class="r">'+money(v.rev||0)+'</td></tr>').join('');
 const manualTotal=(S.manual||[]).reduce((a,m)=>a+(+m.value||0),0);
 const salesTotal=(S.sales||[]).reduce((a,x)=>a+(+x.value||0),0);
@@ -314,6 +355,7 @@ const doc='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta n
 +'<p style="text-align:right"><strong>Subtotal no painel: '+money(salesTotal)+'</strong></p>'
 +'<h2>Adicionado por fora do site</h2><table><tr><th>Hora</th><th>Pessoa / descrição</th><th>Corridas</th><th class="r">Valor</th></tr>'+manualRows+'</table>'
 +'<p style="text-align:right"><strong>Subtotal por fora: '+money(manualTotal)+'</strong></p>'
++'<h2>Ranking — mais alugado do dia</h2><table><tr><th>Veículo</th><th>Aluguéis hoje</th><th>Minutos</th><th>Média/dia*</th><th class="r">Faturamento hoje</th></tr>'+rankingRows+'</table><p style="color:#555;font-size:12px">*Média dos últimos 7 dias, dividida pelos dias com registro.</p>'
 +'<h2>Por veículo</h2><table><tr><th>Veículo</th><th>Corridas</th><th>Bateria usada</th><th class="r">Faturamento</th></tr>'+vehicleRows+'</table>'
 +'<div class="total"><span>Total do dia</span><span>'+money(S.revenue||0)+'</span></div>'
 +'<div class="foot">Ayô Mobilidade Elétrica • Documento gerado pelo Ayô Controle em '+data+' às '+fmtHM(Date.now())+'</div>'
@@ -338,7 +380,7 @@ if(S.manual&&S.manual.length){rows+=S.manual.map(m=>'<tr><td>Manual'+(m.desc?' �
 sheet.innerHTML='<h2>Fechar Caixa — Resumo do Dia</h2><table><tr><th>Veículo</th><th>Corridas</th><th>Faturamento</th><th>Bateria</th></tr>'+rows+'</table><div class="total">Total: '+money(S.revenue)+' • '+S.rides+' corridas</div><p class="hint">Ao confirmar, o faturamento e as corridas zeram, todas as corridas em andamento são encerradas e a bateria volta a 0/60 min para o próximo expediente. Os veículos cadastrados são mantidos.</p><div class="stack"><button class="btn btn-red" id="confirmClose">Confirmar e Resetar Dia</button><button class="btn btn-ghost" id="cancelClose">Voltar</button></div>';
 modal.classList.add('show');
 document.getElementById('cancelClose').onclick=()=>modal.classList.remove('show');
-document.getElementById('confirmClose').onclick=()=>{S.revenue=0;S.rides=0;S.manual=[];S.sales=[];S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
+document.getElementById('confirmClose').onclick=()=>{if(S.sales&&S.sales.length){if(!Array.isArray(S.history))S.history=[];S.history.push({date:dateKey(Date.now()),sales:S.sales});const cut=Date.now()-30*86400000;S.history=S.history.filter(h=>h.sales&&h.sales.some(x=>x.ts>=cut))}S.revenue=0;S.rides=0;S.manual=[];S.sales=[];S.vehicles.forEach(v=>{v.rev=0;v.rides=0;v.battery=0;v.status='livre';v.fim=0;v.name='';v.whats='';v.draftName='';v.draftWhats='';v.pkgMin=0;v.pkgPrice=0;v.silenced=false});save();modal.classList.remove('show');render();alert('Caixa fechado. Bom descanso!')};
 });
 render();setInterval(()=>{const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA'))return;render()},1000);
 </script>
